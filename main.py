@@ -13,6 +13,7 @@ real person could say while walking in late.
 Python standard library only, deterministic, no network access.
 """
 
+import hashlib
 import os
 import sys
 
@@ -20,6 +21,9 @@ EXCUSE = (
     "A goose claimed the zebra crossing and held it for twenty minutes, "
     "and I did not argue with the goose."
 )
+
+# sha256 of the exact bytes entry.txt must contain (EXCUSE + one newline).
+EXPECTED_SHA256 = "9f174874e793ffb83f0aaa1099ecf2379b639b328fff76c9410332c0fbe05a91"
 
 
 def main() -> int:
@@ -50,6 +54,14 @@ def main() -> int:
         written_bytes = handle.read()
     if written_bytes != (EXCUSE + "\n").encode("utf-8"):
         print("error: entry.txt does not match the excuse line", file=sys.stderr)
+        return 1
+
+    # Revision: pin the exact output bytes with a sha256 check, so even a
+    # one-byte drift (encoding, newline, stray space) fails loudly instead
+    # of shipping a subtly different entry.
+    digest = hashlib.sha256(written_bytes).hexdigest()
+    if digest != EXPECTED_SHA256:
+        print("error: entry.txt sha256 mismatch: %s" % digest, file=sys.stderr)
         return 1
 
     print("Wrote %d characters to %s" % (len(EXCUSE), output_path))
